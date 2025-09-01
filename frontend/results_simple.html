@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Quick Scraping Results{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Results Header -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-line me-2"></i>Quick Scraping Results
+                    </h5>
+                    <div>
+                        <span class="badge bg-success me-2">Completed</span>
+                        {% if data_by_type %}
+                        <button class="btn btn-sm btn-primary" onclick="downloadJSON()">
+                            <i class="fas fa-download me-1"></i>Download JSON
+                        </button>
+                        <button class="btn btn-sm btn-success" onclick="downloadCSV()">
+                            <i class="fas fa-file-csv me-1"></i>Download CSV
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <p class="mb-2">
+                    <strong>URL:</strong> 
+                    <a href="{{ url }}" target="_blank" class="text-decoration-none">
+                        {{ url }} <i class="fas fa-external-link-alt fa-sm"></i>
+                    </a>
+                </p>
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle me-2"></i>
+                    Visual scraping completed successfully! The browser window showed the real-time scraping process.
+                </div>
+            </div>
+        </div>
+
+        {% if data_by_type %}
+        <!-- Data Summary -->
+        <div class="row mb-4">
+            {% for data_type, items in data_by_type.items() %}
+            <div class="col-md-3 mb-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h3 class="text-primary">{{ items|length }}</h3>
+                        <p class="mb-0">{{ data_type|title|replace('_', ' ') }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Data Tabs -->
+        <div class="card">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs" id="dataTab" role="tablist">
+                    {% for data_type, items in data_by_type.items() %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {% if loop.first %}active{% endif %}" 
+                                id="{{ data_type }}-tab" data-bs-toggle="tab" 
+                                data-bs-target="#{{ data_type }}-content" type="button">
+                            {% if data_type == 'text' %}
+                                <i class="fas fa-file-text me-1"></i>
+                            {% elif data_type == 'link' %}
+                                <i class="fas fa-link me-1"></i>
+                            {% elif data_type == 'image' %}
+                                <i class="fas fa-image me-1"></i>
+                            {% elif 'heading' in data_type %}
+                                <i class="fas fa-heading me-1"></i>
+                            {% elif data_type == 'list' %}
+                                <i class="fas fa-list me-1"></i>
+                            {% elif data_type == 'table' %}
+                                <i class="fas fa-table me-1"></i>
+                            {% endif %}
+                            {{ data_type|title|replace('_', ' ') }}
+                            <span class="badge bg-secondary ms-1">{{ items|length }}</span>
+                        </button>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content" id="dataTabContent">
+                    {% for data_type, items in data_by_type.items() %}
+                    <div class="tab-pane fade {% if loop.first %}show active{% endif %}" 
+                         id="{{ data_type }}-content">
+                        
+                        {% if data_type == 'text' %}
+                            {% for item in items %}
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <div class="text-content" style="max-height: 300px; overflow-y: auto;">
+                                        {{ item.content|replace('\n', '<br>')|safe }}
+                                    </div>
+                                    {% if item.xpath %}
+                                    <small class="text-muted">XPath: {{ item.xpath }}</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        
+                        {% elif data_type == 'link' or data_type == 'document_link' or data_type == 'image_link' %}
+                            <div class="table-responsive">
+                                <table class="table table-striped">
+                                    <thead>
+                                        <tr>
+                                            <th>Link Text</th>
+                                            <th>URL</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in items %}
+                                        <tr>
+                                            <td>{{ item.content[:100] }}{% if item.content|length > 100 %}...{% endif %}</td>
+                                            <td>
+                                                <small class="text-muted">{{ item.url[:60] }}{% if item.url|length > 60 %}...{% endif %}</small>
+                                            </td>
+                                            <td>
+                                                <a href="{{ item.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                                    <i class="fas fa-external-link-alt"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        
+                        {% elif data_type == 'image' %}
+                            <div class="row">
+                                {% for item in items %}
+                                <div class="col-md-4 mb-3">
+                                    <div class="card">
+                                        <img src="{{ item.url }}" class="card-img-top" 
+                                             style="height: 200px; object-fit: cover;" 
+                                             alt="{{ item.content or 'Image' }}"
+                                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                                        <div class="card-body" style="display: none;">
+                                            <p class="card-text">Failed to load image</p>
+                                        </div>
+                                        <div class="card-body">
+                                            {% if item.content %}
+                                            <p class="card-text">{{ item.content }}</p>
+                                            {% endif %}
+                                            <small class="text-muted">{{ item.url[:50] }}{% if item.url|length > 50 %}...{% endif %}</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        
+                        {% elif 'heading' in data_type %}
+                            {% for item in items %}
+                            <div class="border-bottom pb-2 mb-2">
+                                <{{ data_type.split('_')[1] }} class="mb-1">{{ item.content }}</{{ data_type.split('_')[1] }}>
+                                {% if item.xpath %}
+                                <small class="text-muted d-block">XPath: {{ item.xpath }}</small>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        
+                        {% elif data_type == 'list' or data_type == 'table' %}
+                            {% for item in items %}
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <pre class="mb-1" style="white-space: pre-wrap;">{{ item.content }}</pre>
+                                    {% if item.xpath %}
+                                    <small class="text-muted">XPath: {{ item.xpath }}</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        
+                        {% else %}
+                            {% for item in items %}
+                            <div class="card mb-2">
+                                <div class="card-body">
+                                    <p class="mb-1">{{ item.content }}</p>
+                                    {% if item.url %}
+                                    <small class="text-muted">URL: {{ item.url }}</small>
+                                    {% endif %}
+                                    {% if item.xpath %}
+                                    <small class="text-muted d-block">XPath: {{ item.xpath }}</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i>
+            No data was extracted from this URL. This could be due to the website structure or content loading issues.
+        </div>
+        {% endif %}
+
+        <!-- Actions -->
+        <div class="text-center mt-4">
+            <a href="{{ url_for('index') }}" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i>Start New Scraping Job
+            </a>
+            <a href="{{ url_for('list_jobs') }}" class="btn btn-secondary">
+                <i class="fas fa-list me-1"></i>View All Jobs
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden data for download functionality -->
+<script type="application/json" id="scrapedData">
+{{ data_by_type|tojson|safe }}
+</script>
+<script type="application/json" id="scrapedUrl">
+{{ url|tojson|safe }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function downloadJSON() {
+        const data = JSON.parse(document.getElementById('scrapedData').textContent);
+        const url = JSON.parse(document.getElementById('scrapedUrl').textContent);
+        
+        const exportData = {
+            url: url,
+            scraped_at: new Date().toISOString(),
+            data: data
+        };
+        
+        const dataStr = JSON.stringify(exportData, null, 2);
+        const dataBlob = new Blob([dataStr], {type: 'application/json'});
+        
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(dataBlob);
+        link.download = 'quick_scrape_data.json';
+        link.click();
+    }
+    
+    function downloadCSV() {
+        const data = JSON.parse(document.getElementById('scrapedData').textContent);
+        
+        let csvContent = 'Data Type,Content,URL,XPath\n';
+        
+        for (const [dataType, items] of Object.entries(data)) {
+            for (const item of items) {
+                const content = (item.content || '').replace(/"/g, '""');
+                const url = (item.url || '').replace(/"/g, '""');
+                const xpath = (item.xpath || '').replace(/"/g, '""');
+                
+                csvContent += `"${dataType}","${content}","${url}","${xpath}"\n`;
+            }
+        }
+        
+        const dataBlob = new Blob([csvContent], {type: 'text/csv'});
+        
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(dataBlob);
+        link.download = 'quick_scrape_data.csv';
+        link.click();
+    }
+</script>
+{% endblock %}

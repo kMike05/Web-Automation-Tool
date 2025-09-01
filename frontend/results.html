@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+
+{% block title %}Scraping Results - Job #{{ job.id }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Job Info Header -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-line me-2"></i>Scraping Job #{{ job.id }}
+                    </h5>
+                    <div>
+                        <span class="badge bg-{{ 'success' if job.status == 'completed' else 'warning' if job.status == 'running' else 'danger' if job.status == 'failed' else 'secondary' }} me-2">
+                            {{ job.status|title }}
+                        </span>
+                        {% if job.status == 'completed' %}
+                            <div class="btn-group">
+                                <a href="{{ url_for('export_job_data', job_id=job.id) }}" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-download me-1"></i>JSON
+                                </a>
+                                <a href="{{ url_for('export_job_data_csv', job_id=job.id) }}" class="btn btn-sm btn-success">
+                                    <i class="fas fa-file-csv me-1"></i>CSV
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-8">
+                        <p class="mb-2">
+                            <strong>URL:</strong> 
+                            <a href="{{ job.url }}" target="_blank" class="text-decoration-none">
+                                {{ job.url }} <i class="fas fa-external-link-alt fa-sm"></i>
+                            </a>
+                        </p>
+                        <p class="mb-2">
+                            <strong>Started:</strong> {{ job.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                        </p>
+                        {% if job.completed_at %}
+                        <p class="mb-2">
+                            <strong>Completed:</strong> {{ job.completed_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                        </p>
+                        {% endif %}
+                        {% if job.error_message %}
+                        <div class="alert alert-danger">
+                            <strong>Error:</strong> {{ job.error_message }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        {% if job.status == 'running' %}
+                        <div class="text-center">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2 mb-0">Visual scraping in progress...</p>
+                            <small class="text-muted">Watch the browser window!</small>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if job.status == 'completed' and data_by_type %}
+        <!-- Data Summary -->
+        <div class="row mb-4">
+            {% for data_type, items in data_by_type.items() %}
+            <div class="col-md-3 mb-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h3 class="text-primary">{{ items|length }}</h3>
+                        <p class="mb-0">{{ data_type|title|replace('_', ' ') }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Data Tabs -->
+        <div class="card">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs" id="dataTab" role="tablist">
+                    {% for data_type, items in data_by_type.items() %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {% if loop.first %}active{% endif %}" 
+                                id="{{ data_type }}-tab" data-bs-toggle="tab" 
+                                data-bs-target="#{{ data_type }}-content" type="button">
+                            {% if data_type == 'text' %}
+                                <i class="fas fa-file-text me-1"></i>
+                            {% elif data_type == 'link' %}
+                                <i class="fas fa-link me-1"></i>
+                            {% elif data_type == 'image' %}
+                                <i class="fas fa-image me-1"></i>
+                            {% elif 'heading' in data_type %}
+                                <i class="fas fa-heading me-1"></i>
+                            {% elif data_type == 'list' %}
+                                <i class="fas fa-list me-1"></i>
+                            {% elif data_type == 'table' %}
+                                <i class="fas fa-table me-1"></i>
+                            {% endif %}
+                            {{ data_type|title|replace('_', ' ') }}
+                            <span class="badge bg-secondary ms-1">{{ items|length }}</span>
+                        </button>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content" id="dataTabContent">
+                    {% for data_type, items in data_by_type.items() %}
+                    <div class="tab-pane fade {% if loop.first %}show active{% endif %}" 
+                         id="{{ data_type }}-content">
+                        
+                        {% if data_type == 'text' %}
+                            {% for item in items %}
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <div class="text-content" style="max-height: 400px; overflow-y: auto;">
+                                        {{ item.content|nl2br|safe }}
+                                    </div>
+                                    {% if item.xpath %}
+                                    <small class="text-muted">XPath: {{ item.xpath }}</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        
+                        {% elif data_type == 'link' or data_type == 'document_link' or data_type == 'image_link' %}
+                            <div class="table-responsive">
+                                <table class="table table-striped">
+                                    <thead>
+                                        <tr>
+                                            <th>Link Text</th>
+                                            <th>URL</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in items %}
+                                        <tr>
+                                            <td>{{ item.content[:100] }}{% if item.content|length > 100 %}...{% endif %}</td>
+                                            <td>
+                                                <small class="text-muted">{{ item.url[:60] }}{% if item.url|length > 60 %}...{% endif %}</small>
+                                            </td>
+                                            <td>
+                                                <a href="{{ item.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                                    <i class="fas fa-external-link-alt"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        
+                        {% elif data_type == 'image' %}
+                            <div class="row">
+                                {% for item in items %}
+                                <div class="col-md-4 mb-3">
+                                    <div class="card">
+                                        <img src="{{ item.url }}" class="card-img-top" 
+                                             style="height: 200px; object-fit: cover;" 
+                                             alt="{{ item.content or 'Image' }}"
+                                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                                        <div class="card-body" style="display: none;">
+                                            <p class="card-text">Failed to load image</p>
+                                        </div>
+                                        <div class="card-body">
+                                            {% if item.content %}
+                                            <p class="card-text">{{ item.content }}</p>
+                                            {% endif %}
+                                            <small class="text-muted">{{ item.url[:50] }}{% if item.url|length > 50 %}...{% endif %}</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        
+                        {% elif 'heading' in data_type %}
+                            {% for item in items %}
+                            <div class="border-bottom pb-2 mb-2">
+                                <{{ data_type.split('_')[1] }} class="mb-1">{{ item.content }}</{{ data_type.split('_')[1] }}>
+                                {% if item.xpath %}
+                                <small class="text-muted d-block">XPath: {{ item.xpath }}</small>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        
+                        {% elif data_type == 'list' or data_type == 'table' %}
+                            {% for item in items %}
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <pre class="mb-1" style="white-space: pre-wrap;">{{ item.content }}</pre>
+                                    {% if item.xpath %}
+                                    <small class="text-muted">XPath: {{ item.xpath }}</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        
+                        {% else %}
+                            {% for item in items %}
+                            <div class="card mb-2">
+                                <div class="card-body">
+                                    <p class="mb-1">{{ item.content }}</p>
+                                    {% if item.url %}
+                                    <small class="text-muted">URL: {{ item.url }}</small>
+                                    {% endif %}
+                                    {% if item.xpath %}
+                                    <small class="text-muted d-block">XPath: {{ item.xpath }}</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        {% elif job.status == 'completed' and not data_by_type %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i>
+            No data was extracted from this URL. This could be due to the website structure or content loading issues.
+        </div>
+
+        {% elif job.status == 'pending' %}
+        <div class="alert alert-warning">
+            <i class="fas fa-clock me-2"></i>
+            This job is waiting to be processed.
+        </div>
+        {% endif %}
+
+        <!-- Actions -->
+        <div class="text-center mt-4">
+            <a href="{{ url_for('index') }}" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i>Start New Job
+            </a>
+            <a href="{{ url_for('list_jobs') }}" class="btn btn-secondary">
+                <i class="fas fa-list me-1"></i>All Jobs
+            </a>
+            <form method="POST" action="{{ url_for('delete_job', job_id=job.id) }}" class="d-inline">
+                <button type="submit" class="btn btn-outline-danger" 
+                        onclick="return confirm('Are you sure you want to delete this job?')">
+                    <i class="fas fa-trash me-1"></i>Delete Job
+                </button>
+            </form>
+        </div>
+
+        <!-- Live Scraping Window -->
+        <div class="mt-4">
+          <h3>Live Scraping Window</h3>
+          <img id="selenium-stream" src="/selenium_screenshot" alt="Live Scraping" style="max-width:100%;border:2px solid #007bff;" />
+        </div>
+        <script>
+        setInterval(function() {
+            var img = document.getElementById('selenium-stream');
+            img.src = '/selenium_screenshot?ts=' + new Date().getTime(); // Prevent caching
+        }, 1000); // Refresh every second
+        </script>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Auto-refresh if job is still running
+    // Replace the following with static JS or ensure this file is rendered by Jinja2
+    // Example static JS (always reloads every 5 seconds):
+    setTimeout(function() {
+        location.reload();
+    }, 5000); // Refresh every 5 seconds
+</script>
+{% endblock %}

@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}Visual Web Scraper - Home{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-globe me-2"></i>Start Visual Scraping
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- Scraping Mode Selection -->
+                <div class="alert alert-info mb-4">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-eye me-2"></i>
+                        <div>
+                            <strong>Visual Mode Active:</strong> The browser will open in a visible window so you can watch the scraping process in real-time.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="card border-primary">
+                            <div class="card-body text-center">
+                                <i class="fas fa-rocket fa-2x text-primary mb-2"></i>
+                                <h6>Quick Scrape</h6>
+                                <p class="text-muted small">Immediate results without job tracking</p>
+                                <button class="btn btn-primary" onclick="setScrapingMode('simple')">
+                                    Use Quick Mode
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card border-success">
+                            <div class="card-body text-center">
+                                <i class="fas fa-cogs fa-2x text-success mb-2"></i>
+                                <h6>Advanced Scrape</h6>
+                                <p class="text-muted small">Full job tracking and data management</p>
+                                <button class="btn btn-success" onclick="setScrapingMode('advanced')">
+                                    Use Advanced Mode
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <form method="POST" id="scrapingForm" action="{{ url_for('scrape_simple') }}">
+                    <!-- URL Input -->
+                    <div class="mb-3">
+                        <label for="url" class="form-label">Target URL</label>
+                        <div class="input-group">
+                            <span class="input-group-text">
+                                <i class="fas fa-link"></i>
+                            </span>
+                            <input type="url" class="form-control" id="url" name="url" 
+                                   placeholder="https://example.com" required>
+                        </div>
+                        <div class="form-text">The URL will be opened in a Selenium browser window</div>
+                    </div>
+
+                    <!-- Scrolling Settings -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="auto_scroll" name="auto_scroll" checked>
+                                <label class="form-check-label" for="auto_scroll">
+                                    <i class="fas fa-scroll me-1"></i>Enable Auto-Scrolling
+                                </label>
+                            </div>
+                        </div>
+                        <div class="card-body" id="scrollSettings">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="scroll_speed" class="form-label">Scroll Speed</label>
+                                        <select class="form-select" id="scroll_speed" name="scroll_speed">
+                                            <option value="slow">Slow (1.5s delay)</option>
+                                            <option value="medium" selected>Medium (0.8s delay)</option>
+                                            <option value="fast">Fast (0.3s delay)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="scroll_distance" class="form-label">Scroll Distance (px)</label>
+                                        <input type="number" class="form-control" id="scroll_distance" 
+                                               name="scroll_distance" value="1000" min="100" max="5000">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="pause_interval" class="form-label">Pause Interval (seconds)</label>
+                                        <input type="number" class="form-control" id="pause_interval" 
+                                               name="pause_interval" value="2" min="0.5" max="10" step="0.5">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="max_scrolls" class="form-label">Max Scrolls</label>
+                                        <input type="number" class="form-control" id="max_scrolls" 
+                                               name="max_scrolls" value="10" min="1" max="50">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Extraction Settings -->
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h6 class="mb-0">
+                                <i class="fas fa-database me-1"></i>Data Extraction Settings
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="extract_text" 
+                                               name="extract_text" checked>
+                                        <label class="form-check-label" for="extract_text">
+                                            <i class="fas fa-file-text me-1"></i>Extract Text Content
+                                        </label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="extract_links" 
+                                               name="extract_links" checked>
+                                        <label class="form-check-label" for="extract_links">
+                                            <i class="fas fa-link me-1"></i>Extract Links
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="extract_images" 
+                                               name="extract_images" checked>
+                                        <label class="form-check-label" for="extract_images">
+                                            <i class="fas fa-image me-1"></i>Extract Images
+                                        </label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="extract_headings" 
+                                               name="extract_headings" checked>
+                                        <label class="form-check-label" for="extract_headings">
+                                            <i class="fas fa-heading me-1"></i>Extract Headings
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <label for="extraction_delay" class="form-label">Extraction Delay (seconds)</label>
+                                <input type="number" class="form-control" id="extraction_delay" 
+                                       name="extraction_delay" value="2" min="0" max="30" step="0.5">
+                                <div class="form-text">Delay before starting data extraction</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-lg w-100" id="submitBtn">
+                        <i class="fas fa-play me-2"></i>Start Visual Scraping
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Help Card -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-question-circle me-2"></i>How Visual Scraping Works
+                </h6>
+            </div>
+            <div class="card-body">
+                <ol class="mb-0">
+                    <li class="mb-2">Enter the URL you want to scrape</li>
+                    <li class="mb-2">Choose Quick or Advanced mode</li>
+                    <li class="mb-2">Configure scrolling and extraction settings</li>
+                    <li class="mb-2">Click "Start Visual Scraping"</li>
+                    <li class="mb-2">Watch the Selenium Chrome window as it scrapes</li>
+                    <li>Download results as JSON/CSV</li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- Features Card -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-star me-2"></i>Features
+                </h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li class="mb-2">
+                        <i class="fas fa-eye text-primary me-2"></i>
+                        Real-time visual scraping
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-download text-success me-2"></i>
+                        Export data as JSON/CSV
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-code text-info me-2"></i>
+                        Download complete source code
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-scroll text-warning me-2"></i>
+                        Intelligent auto-scrolling
+                    </li>
+                    <li>
+                        <i class="fas fa-cogs text-secondary me-2"></i>
+                        Advanced job management
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentMode = 'simple';
+
+    // Set scraping mode
+    function setScrapingMode(mode) {
+        currentMode = mode;
+        const form = document.getElementById('scrapingForm');
+        
+        if (mode === 'simple') {
+            form.action = "{{ url_for('scrape_simple') }}";
+            document.getElementById('submitBtn').innerHTML = '<i class="fas fa-play me-2"></i>Start Quick Scraping';
+        } else {
+            form.action = "{{ url_for('start_scraping') }}";
+            document.getElementById('submitBtn').innerHTML = '<i class="fas fa-play me-2"></i>Start Advanced Scraping';
+        }
+    }
+
+    // Toggle scroll settings visibility
+    document.getElementById('auto_scroll').addEventListener('change', function() {
+        const scrollSettings = document.getElementById('scrollSettings');
+        if (this.checked) {
+            scrollSettings.style.display = 'block';
+        } else {
+            scrollSettings.style.display = 'none';
+        }
+    });
+
+    // Enhanced form submission with loading state (❌ removed window.open)
+    document.getElementById('scrapingForm').addEventListener('submit', function(e) {
+        const url = document.getElementById('url').value;
+        if (!url.trim()) {
+            e.preventDefault();
+            alert('Please enter a valid URL');
+            return;
+        }
+
+        // Show loading state
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.disabled = true;
+        
+        if (currentMode === 'simple') {
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Quick Scraping...';
+        } else {
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Starting Job...';
+        }
+
+        // Show visual feedback message
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-info mt-3';
+        alertDiv.innerHTML = `
+            <div class="d-flex align-items-center">
+                <i class="fas fa-info-circle me-2"></i>
+                <div>
+                    <strong>Scraping Started:</strong> Selenium is opening a browser window. 
+                    Watch it to see the scraping process in real-time!
+                </div>
+            </div>
+        `;
+        
+        this.parentNode.insertBefore(alertDiv, this.nextSibling);
+    });
+
+    // Initialize with simple mode
+    setScrapingMode('simple');
+</script>
+{% endblock %}
